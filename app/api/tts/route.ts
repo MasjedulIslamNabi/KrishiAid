@@ -18,7 +18,11 @@ const GEMINI_TTS_TIMEOUT_MS = 6000;
 const EDGE_TTS_TIMEOUT_MS = 20000;
 const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache");
 
-type TtsProvider = "gemini" | "azure-fallback" | "edge-fallback";
+type TtsProvider =
+  | "gemini"
+  | "elevenlabs-fallback"
+  | "azure-fallback"
+  | "edge-fallback";
 
 interface CachedTtsAudio {
   buffer: Buffer;
@@ -91,6 +95,7 @@ function readFromCache(key: string): CachedTtsAudio | null {
         buffer.length > 100 &&
         (meta.contentType === "audio/wav" || meta.contentType === "audio/mpeg") &&
         (meta.provider === "gemini" ||
+          meta.provider === "elevenlabs-fallback" ||
           meta.provider === "azure-fallback" ||
           meta.provider === "edge-fallback")
       ) {
@@ -232,6 +237,66 @@ async function synthesizeWithGeminiTts(
   } finally {
     clearTimeout(timer);
     requestSignal.removeEventListener("abort", onAbort);
+  }
+}
+
+async function synthesizeWithElevenLabsTts(
+  text: string,
+  signal: AbortSignal
+): Promise<Buffer> {
+  const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("Missing ELEVENLABS_API_KEY");
+  }
+  // Rachel (pre-made multilingual voice supporting Bangla & English via eleven_multilingual_v2)
+  const voiceId =
+    process.env.ELEVENLABS_VOICE_ID?.trim() || "21m00Tcm4TlvDq8ikWAM";
+
+  const controller = new AbortController();
+  const onAbort = () =>
+    controller.abort(new DOMException("Client aborted", "AbortError"));
+  signal.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(
+    () =>
+      controller.abort(new DOMException("ElevenLabs TTS timed out", "AbortError")),
+    12000
+  );
+
+  try {
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`,
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": apiKey,
+          "Content-Type": "application/json",
+          Accept: "audio/mpeg",
+        },
+        body: JSON.stringify({
+          text,
+          model_id: "eleven_multilingual_v2",
+        }),
+        signal: controller.signal,
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(
+        `ElevenLabs TTS HTTP ${res.status}: ${errText.slice(0, 140)}`
+      );
+    }
+
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 100) {
+      throw new Error(
+        `ElevenLabs TTS returned empty audio (${buf.length} bytes)`
+      );
+    }
+    return buf;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
   }
 }
 
@@ -412,7 +477,33 @@ export async function POST(request: Request) {
     console.warn(`[KrishiAid TTS] Gemini primary failed (${reason}); using edge-fallback.`);
   }
 
-  // 2. Fallback A: Azure Speech Services REST API (Vercel-compatible)
+  // 2. Fallback A: ElevenLabs Multilingual v2 REST API (Vercel-compatible)
+  if (process.env.ELEVENLABS_API_KEY?.trim()) {
+    try {
+      const mp3Buffer = await synthesizeWithElevenLabsTts(text, request.signal);
+      const entry: CachedTtsAudio = {
+        buffer: mp3Buffer,
+        contentType: "audio/mpeg",
+        provider: "elevenlabs-fallback",
+      };
+      setTtsCache(cacheKey, entry);
+      return new NextResponse(new Uint8Array(mp3Buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "X-TTS-Provider": "elevenlabs-fallback",
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (err) {
+      console.warn("[KrishiAid TTS] ElevenLabs fallback failed:", err);
+      if (request.signal.aborted) {
+        return NextResponse.json({ error: "Request aborted." }, { status: 499 });
+      }
+    }
+  }
+
+  // 3. Fallback B: Azure Speech Services REST API (Vercel-compatible)
   const voices = EDGE_VOICES_BY_LANG[lang];
   if (process.env.AZURE_SPEECH_KEY?.trim()) {
     for (const voice of voices) {
