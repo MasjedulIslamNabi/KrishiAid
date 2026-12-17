@@ -1,0 +1,402 @@
+[
+  {
+    "id": "cattle_fmd",
+    "category": "Cattle",
+    "english_name": "Foot and Mouth Disease (FMD)",
+    "bangla_name": "খুরা রোগ (এফএমডি)",
+    "visual_symptoms": [
+      "Blisters or ulcers on tongue, gums, lips, and between hooves",
+      "Ropy frothy salivation",
+      "Lameness or reluctance to stand"
+    ],
+    "voice_symptoms": [
+      "মুখ দিয়ে লালা ঝরা, জিহ্বায় ঘা, পায়ে খুঁড়িয়ে হাঁটা, খাওয়া বন্ধ"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "cattle_lsd",
+    "category": "Cattle",
+    "english_name": "Lumpy Skin Disease (LSD)",
+    "bangla_name": "লাম্পি স্কিন ডিজিজ (এলএসডি)",
+    "visual_symptoms": [
+      "Firm raised round skin nodules (2-5 cm) on neck, back, legs, and udder",
+      "Swollen superficial lymph nodes",
+      "Nasal/ocular discharge or leg edema"
+    ],
+    "voice_symptoms": [
+      "গায়ে গোল গোল গুটি বা চাকা উঠেছে, জ্বর, পা ফোলা, দুধ কমে যাওয়া"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "cattle_mastitis",
+    "category": "Cattle",
+    "english_name": "Mastitis",
+    "bangla_name": "ওলা প্রদাহ (ম্যাসটাইটিস)",
+    "visual_symptoms": [
+      "Swollen, hot, reddened, or hardened udder/teats",
+      "Watery, clotted, blood-tinged, or yellowish milk"
+    ],
+    "voice_symptoms": [
+      "ওলান ফোলা ও গরম, দুধে ছানা বা রক্ত আসছে, গরু দোহাতে দেয় না"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "cattle_parasites",
+    "category": "Cattle",
+    "english_name": "Parasitic Infestations (Worms / Ticks / Mange / Myiasis)",
+    "bangla_name": "পরজীবী সংক্রমণ (কৃমি, উকুন, খোসপাঁচড়া, পোকা)",
+    "visual_symptoms": [
+      "Rough staring coat, hair loss, crusty thickened skin, or visible ticks/maggots in wounds",
+      "Bottle jaw (submandibular edema) or pale inner eyelids"
+    ],
+    "voice_symptoms": [
+      "গায়ের লোম উঠে যাচ্ছে, চুলকায়, শুকিয়ে যাচ্ছে, গলার নিচে পানি জমেছে"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "cattle_calf_scours_pneumonia",
+    "category": "Cattle",
+    "english_name": "Calf Colibacillosis & Pneumonia",
+    "bangla_name": "বাছুরের ডায়রিয়া ও নিউমোনিয়া",
+    "visual_symptoms": [
+      "Watery yellowish/white diarrhea staining hindquarters, sunken eyes",
+      "Rapid labored breathing, nasal discharge, extended neck"
+    ],
+    "voice_symptoms": [
+      "বাছুরের পাতলা পায়খানা, দুধ টানতে পারে না, ঘন ঘন শ্বাস নিচ্ছে, কাশি"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "cattle_bloat",
+    "category": "Cattle",
+    "english_name": "Bloat (Ruminal Tympany)",
+    "bangla_name": "পেট ফাঁপা (ব্লোট)",
+    "visual_symptoms": [
+      "Markedly distended left flank sounding drum-like",
+      "Restlessness, kicking at belly, open-mouth breathing"
+    ],
+    "voice_symptoms": [
+      "বাম পাশের পেট ফুলে ঢোলের মতো হয়েছে, শ্বাস নিতে কষ্ট হচ্ছে, ছটফট করছে"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "goat_ppr",
+    "category": "Goat",
+    "english_name": "Peste des Petits Ruminants (PPR)",
+    "bangla_name": "ছাগলের প্লেগ (পিপিআর)",
+    "visual_symptoms": [
+      "Mucopurulent nasal and eye discharge crusting around nostrils",
+      "Necrotic mouth/gum lesions and severe watery foul-smelling diarrhea"
+    ],
+    "voice_symptoms": [
+      "ছাগলের নাক-চোখ দিয়ে সর্দি-পিচুটি, মুখে ঘা, পাতলা পায়খানা ও বেশি জ্বর"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "goat_pneumonia",
+    "category": "Goat",
+    "english_name": "Caprine Pneumonia",
+    "bangla_name": "ছাগলের নিউমোনিয়া",
+    "visual_symptoms": [
+      "Labored abdominal breathing, nasal mucus, coughing",
+      "Lethargy, head drooping, separation from flock"
+    ],
+    "voice_symptoms": [
+      "ছাগলের শ্বাসকষ্ট, কাশি, নাক দিয়ে পানি পড়া, ঝিমিয়ে থাকা"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "goat_parasites",
+    "category": "Goat",
+    "english_name": "Parasitic Infestations (Mange / Myiasis / Bottle Jaw)",
+    "bangla_name": "ছাগলের পরজীবী সংক্রমণ (খোসপাঁচড়া, পোকা, গলাফোলা)",
+    "visual_symptoms": [
+      "Soft swelling under lower jaw (bottle jaw)",
+      "Pale conjunctiva, scabby hairless skin patches, or maggot-infested wounds"
+    ],
+    "voice_symptoms": [
+      "থুতনির নিচে ফুলে গেছে, চোখ সাদা ফ্যাকাসে, গায়ে ঘা বা চুলকানি"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "goat_sgp",
+    "category": "Goat",
+    "english_name": "Sheep & Goat Pox (SGP)",
+    "bangla_name": "ছাগলের বসন্ত (গোট পক্স)",
+    "visual_symptoms": [
+      "Red papules, vesicles, and scabs on hairless skin (ears, muzzle, udder, under tail)",
+      "Eyelid swelling and nasal discharge"
+    ],
+    "voice_symptoms": [
+      "কান, মুখ, ওলান ও লেজের নিচে বসন্তের মতো গুটি ও খোসা, জ্বর"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "goat_tetanus_mastitis",
+    "category": "Goat",
+    "english_name": "Tetanus & Mastitis",
+    "bangla_name": "ধনুষ্টংকার ও ওলা প্রদাহ",
+    "visual_symptoms": [
+      "Stiff sawhorse posture, locked jaw, prolapsed third eyelid (Tetanus)",
+      "Swollen, discolored, painful udder half with abnormal milk (Mastitis)"
+    ],
+    "voice_symptoms": [
+      "শরীর শক্ত হয়ে কাঠ হয়ে যাচ্ছে, মুখ খোলে না, অথবা ওলান ফুলে শক্ত হয়ে গেছে"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "rice_blast",
+    "category": "Rice",
+    "english_name": "Rice Blast",
+    "bangla_name": "ধানের ব্লাস্ট রোগ",
+    "visual_symptoms": [
+      "Diamond or spindle-shaped lesions with whitish/gray center and brown border on leaves",
+      "Blackish-brown rotting at panicle neck (neck blast)"
+    ],
+    "voice_symptoms": [
+      "ধানের পাতায় চোখের মতো মাঝখানে সাদা ও চারপাশে বাদামি দাগ, শীষের গোড়া পচে ভেঙে যাচ্ছে"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "rice_blb",
+    "category": "Rice",
+    "english_name": "Bacterial Leaf Blight (BLB)",
+    "bangla_name": "ধানের পাতা পোড়া রোগ (বিএলবি)",
+    "visual_symptoms": [
+      "Water-soaked yellow-to-white wavy stripes starting from leaf tips and margins",
+      "Milky bacterial ooze droplets on young lesions in morning"
+    ],
+    "voice_symptoms": [
+      "ধানের পাতার আগা ও কিনারা থেকে শুকিয়ে হলদে-সাদা হয়ে যাচ্ছে, সকালে রস দেখা যায়"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "rice_sheath_blight",
+    "category": "Rice",
+    "english_name": "Rice Sheath Blight",
+    "bangla_name": "ধানের খোল পোড়া রোগ",
+    "visual_symptoms": [
+      "Oval or irregular greenish-gray lesions with dark brown margins on leaf sheaths near water line",
+      "White fungal threads or mustard-seed-like sclerotia"
+    ],
+    "voice_symptoms": [
+      "পানির উপরের ধান গাছের খোলে সাদাটে-ধূসর দাগ, গোড়া পচে যাচ্ছে"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "rice_false_smut",
+    "category": "Rice",
+    "english_name": "Rice False Smut",
+    "bangla_name": "ধানের লক্ষ্মীর গু রোগ",
+    "visual_symptoms": [
+      "Individual rice grains transformed into large velvety yellow-orange to olive-green spore balls"
+    ],
+    "voice_symptoms": [
+      "ধানের শীষে কিছু দানা ফুলে হলুদ বা সবুজ ভেলভেটের মতো গুঁড়ো বল হয়ে গেছে"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "rice_tungro",
+    "category": "Rice",
+    "english_name": "Rice Tungro Virus",
+    "bangla_name": "ধানের টুংরো ভাইরাস",
+    "visual_symptoms": [
+      "Stunted rice plants with yellow-orange leaf discoloration starting from tips",
+      "Reduced tillering and presence of green leafhoppers"
+    ],
+    "voice_symptoms": [
+      "ধান গাছ খাটো হয়ে যাচ্ছে, পাতা কমলা-হলুদ হয়ে গেছে, সবুজ ফড়িং দেখা যায়"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "rice_brown_spot",
+    "category": "Rice",
+    "english_name": "Rice Brown Spot",
+    "bangla_name": "ধানের বাদামি দাগ রোগ",
+    "visual_symptoms": [
+      "Numerous small circular-to-oval dark brown spots with yellow halo scattered across leaves and glumes"
+    ],
+    "voice_symptoms": [
+      "ধানের পাতায় ও ধানে অসংখ্য ছোট ছোট গোল বাদামি দাগ পড়েছে"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "veg_late_blight",
+    "category": "Vegetable",
+    "english_name": "Late Blight (Potato / Tomato)",
+    "bangla_name": "মড়ক রোগ (লেট ব্লাইট)",
+    "visual_symptoms": [
+      "Irregular water-soaked dark brown/black lesions on leaves and stems",
+      "White cottony fungal ring on leaf undersides in humid weather"
+    ],
+    "voice_symptoms": [
+      "আলু বা টমেটো গাছের পাতা-ডগা কালচে হয়ে পচে যাচ্ছে, কুয়াশায় দ্রুত ছড়াচ্ছে"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "veg_early_blight",
+    "category": "Vegetable",
+    "english_name": "Early Blight (Potato / Tomato)",
+    "bangla_name": "আগাম ধসা রোগ (আর্লি ব্লাইট)",
+    "visual_symptoms": [
+      "Dark brown leaf spots with distinct concentric target-board rings and yellow halo on older lower leaves"
+    ],
+    "voice_symptoms": [
+      "নিচের বয়স্ক পাতায় গোল চাকতির মতো বাদামি দাগ, চারপাশ হলুদ"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "veg_powdery_mildew",
+    "category": "Vegetable",
+    "english_name": "Powdery Mildew",
+    "bangla_name": "পাউডারি মিলডিউ (সাদা গুঁড়া রোগ)",
+    "visual_symptoms": [
+      "White flour-like powdery fungal patches covering upper and lower leaf surfaces of gourds/vegetables"
+    ],
+    "voice_symptoms": [
+      "লাউ, কুমড়া বা সবজির পাতায় সাদা আটার গুঁড়ার মতো ছাতা পড়েছে"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "veg_bacterial_wilt",
+    "category": "Vegetable",
+    "english_name": "Bacterial Wilt",
+    "bangla_name": "ঢলে পড়া রোগ (ব্যাকটেরিয়াল উইল্ট)",
+    "visual_symptoms": [
+      "Sudden green wilting of entire plant while leaves remain green",
+      "Brown vascular discoloration and milky ooze when cut stem is placed in water"
+    ],
+    "voice_symptoms": [
+      "বেগুন বা টমেটো গাছ সবুজ থাকা অবস্থাতেই হঠাৎ ঝিমিয়ে ঢলে পড়ছে"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "veg_leaf_curl_mosaic",
+    "category": "Vegetable",
+    "english_name": "Leaf Curl / Mosaic Virus",
+    "bangla_name": "পাতা কোঁকড়ানো ও মোজাইক ভাইরাস",
+    "visual_symptoms": [
+      "Upward/downward curling, puckering, yellowing, or mottled light/dark green mosaic pattern on young leaves",
+      "Stunted shoot growth with whiteflies or aphids"
+    ],
+    "voice_symptoms": [
+      "সবজির কচি পাতা কুঁকড়ে ছোট হয়ে যাচ্ছে, হলদে-সবুজ ছোপ, সাদা মাছি দেখা যায়"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "veg_fruit_shoot_borer",
+    "category": "Vegetable",
+    "english_name": "Fruit & Shoot Borer",
+    "bangla_name": "ডগা ও ফল ছিদ্রকারী পোকা",
+    "visual_symptoms": [
+      "Wilted drooping tender shoots and bore holes plugged with frass on brinjal or gourd fruits"
+    ],
+    "voice_symptoms": [
+      "বেগুন বা সবজির ডগা ঝুলে পড়েছে, ফলে ছিদ্র ও ভেতরে পোকা"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "poultry_newcastle",
+    "category": "Poultry",
+    "english_name": "Newcastle Disease (Ranikhet)",
+    "bangla_name": "রানিখেত রোগ (নিউক্যাসল)",
+    "visual_symptoms": [
+      "Greenish watery diarrhea, twisted neck (torticollis), wing/leg paralysis",
+      "Gasping, coughing, sudden high flock mortality"
+    ],
+    "voice_symptoms": [
+      "মুরগির সবুজ পাতলা পায়খানা, ঘাড় বাঁকা হয়ে যাওয়া, শ্বাসকষ্ট ও হঠাৎ মৃত্যু"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "poultry_avian_influenza",
+    "category": "Poultry",
+    "english_name": "Avian Influenza (Bird Flu)",
+    "bangla_name": "বার্ড ফ্লু (এভিয়ান ইনফ্লুয়েঞ্জা)",
+    "visual_symptoms": [
+      "Sudden mass mortality, swollen cyanotic (bluish-purple) comb and wattles",
+      "Hemorrhages on shanks, severe respiratory distress"
+    ],
+    "voice_symptoms": [
+      "ঝুঁটি ও গলা নীলচে ফোলা, পায়ের নলায় রক্ত জমাট, একসাথে অনেক মুরগি মারা যাচ্ছে"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "poultry_gumboro",
+    "category": "Poultry",
+    "english_name": "Gumboro Disease (IBD)",
+    "bangla_name": "গামবোরো রোগ",
+    "visual_symptoms": [
+      "Ruffled feathers, trembling, vent pecking, chalky white watery diarrhea in 3-6 week chicks"
+    ],
+    "voice_symptoms": [
+      "৩-৬ সপ্তাহের বাচ্চা মুরগির সাদা চুনের মতো পাতলা পায়খানা, পালক উসকোখুসকো, ঝিমায়"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "poultry_coccidiosis",
+    "category": "Poultry",
+    "english_name": "Coccidiosis",
+    "bangla_name": "রক্ত আমাশয় (কক্সিডিওসিস)",
+    "visual_symptoms": [
+      "Bloody or brownish-red droppings, pale comb, huddling with droopy wings"
+    ],
+    "voice_symptoms": [
+      "মুরগির পায়খানার সাথে রক্ত যাচ্ছে, ঝুঁটি ফ্যাকাসে, কোণায় জড়ো হয়ে বসে থাকে"
+    ],
+    "urgency_tier": "Urgent"
+  },
+  {
+    "id": "poultry_fowl_pox",
+    "category": "Poultry",
+    "english_name": "Fowl Pox",
+    "bangla_name": "মুরগির বসন্ত (ফাউল পক্স)",
+    "visual_symptoms": [
+      "Wart-like dark nodular scabs on comb, wattles, eyelids, and beak",
+      "Yellowish diphtheritic plaques inside mouth (wet pox)"
+    ],
+    "voice_symptoms": [
+      "মুরগির ঝুঁটি, চোখের পাতা ও ঠোঁটের পাশে কালচে বসন্তের গুটি উঠেছে"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "poultry_crd",
+    "category": "Poultry",
+    "english_name": "Chronic Respiratory Disease (CRD)",
+    "bangla_name": "শ্বাসতন্ত্রের দীর্ঘমেয়াদী রোগ (সিআরডি)",
+    "visual_symptoms": [
+      "Sneezing, nasal discharge, bubbly/foamy eyes, swollen sinuses, rattling breathing"
+    ],
+    "voice_symptoms": [
+      "মুরগির ঘড়ঘড় আওয়াজ, হাঁচি, নাক-চোখ দিয়ে ফেনা বা পানি পড়া"
+    ],
+    "urgency_tier": "Moderate"
+  }
+]

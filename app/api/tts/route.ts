@@ -1,0 +1,390 @@
+import { execFile } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { promisify } from "node:util";
+import { GoogleGenAI } from "@google/genai";
+import { NextResponse } from "next/server";
+import type { Language } from "@/lib/triage-types";
+
+const execFileAsync = promisify(execFile);
+
+export const maxDuration = 60;
+
+const MAX_TTS_CHARS = 900;
+const MAX_TTS_CACHE_ENTRIES = 60;
+const GEMINI_TTS_TIMEOUT_MS = 6000;
+const EDGE_TTS_TIMEOUT_MS = 20000;
+const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache");
+
+type TtsProvider = "gemini" | "edge-fallback";
+
+interface CachedTtsAudio {
+  buffer: Buffer;
+  contentType: "audio/wav" | "audio/mpeg";
+  provider: TtsProvider;
+}
+
+const EDGE_VOICES_BY_LANG: Record<Language, [string, string]> = {
+  bn: ["bn-BD-NabanitaNeural", "bn-IN-TanishaaNeural"],
+  en: ["en-US-AriaNeural", "en-US-AndrewNeural"],
+};
+
+const ttsCache = new Map<string, CachedTtsAudio>();
+
+function diskCachePaths(key: string): { meta: string; audio: string } {
+  const hash = createHash("sha256").update(key).digest("hex").slice(0, 32);
+  return {
+    meta: path.join(DISK_CACHE_DIR, `${hash}.json`),
+    audio: path.join(DISK_CACHE_DIR, `${hash}.bin`),
+  };
+}
+
+function setTtsCache(key: string, entry: CachedTtsAudio, writeDisk = true) {
+  if (ttsCache.has(key)) {
+    ttsCache.delete(key);
+  }
+  ttsCache.set(key, entry);
+  if (ttsCache.size > MAX_TTS_CACHE_ENTRIES) {
+    const oldestKey = ttsCache.keys().next().value;
+    if (oldestKey) {
+      ttsCache.delete(oldestKey);
+    }
+  }
+  if (writeDisk) {
+    try {
+      fs.mkdirSync(DISK_CACHE_DIR, { recursive: true });
+      const paths = diskCachePaths(key);
+      fs.writeFileSync(paths.audio, entry.buffer);
+      fs.writeFileSync(
+        paths.meta,
+        JSON.stringify({
+          contentType: entry.contentType,
+          provider: entry.provider,
+        }),
+        "utf8"
+      );
+    } catch {
+      // Ignore disk cache write errors
+    }
+  }
+}
+
+function readFromCache(key: string): CachedTtsAudio | null {
+  const mem = ttsCache.get(key);
+  if (mem) return mem;
+  try {
+    const paths = diskCachePaths(key);
+    if (
+      fs.existsSync(/*turbopackIgnore: true*/ paths.audio) &&
+      fs.existsSync(/*turbopackIgnore: true*/ paths.meta)
+    ) {
+      const buffer = fs.readFileSync(/*turbopackIgnore: true*/ paths.audio);
+      const meta = JSON.parse(
+        fs.readFileSync(/*turbopackIgnore: true*/ paths.meta, "utf8")
+      ) as {
+        contentType?: "audio/wav" | "audio/mpeg";
+        provider?: TtsProvider;
+      };
+      if (
+        buffer.length > 100 &&
+        (meta.contentType === "audio/wav" || meta.contentType === "audio/mpeg") &&
+        (meta.provider === "gemini" || meta.provider === "edge-fallback")
+      ) {
+        const entry: CachedTtsAudio = {
+          buffer,
+          contentType: meta.contentType,
+          provider: meta.provider,
+        };
+        setTtsCache(key, entry, false);
+        return entry;
+      }
+    }
+  } catch {
+    // Ignore disk cache read errors
+  }
+  return null;
+}
+
+function sanitizeSpeechText(raw: string, maxChars: number): string {
+  const cleaned = raw
+    .replace(/[*_`#>~]/g, " ")
+    .replace(/[—–]/g, ", ")
+    .replace(/(\p{L})-(\p{L})/gu, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (cleaned.length <= maxChars) {
+    return cleaned;
+  }
+
+  const slice = cleaned.slice(0, maxChars);
+  const minBoundary = Math.floor(maxChars * 0.5);
+  let sentenceEnd = -1;
+  for (let i = slice.length - 1; i >= minBoundary; i--) {
+    const ch = slice[i];
+    if (ch === "." || ch === "!" || ch === "?" || ch === "।") {
+      sentenceEnd = i;
+      break;
+    }
+  }
+  if (sentenceEnd !== -1) {
+    return slice.slice(0, sentenceEnd + 1).trim();
+  }
+  const lastSpace = slice.lastIndexOf(" ");
+  return (lastSpace > minBoundary ? slice.slice(0, lastSpace) : slice).trim();
+}
+
+function pcm16ToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1): Buffer {
+  const byteRate = sampleRate * channels * 2;
+  const blockAlign = channels * 2;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcmBuffer.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcmBuffer.length, 40);
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+async function synthesizeWithGeminiTts(
+  text: string,
+  lang: Language,
+  requestSignal: AbortSignal
+): Promise<Buffer> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("Missing GEMINI_API_KEY");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const model = process.env.GEMINI_TTS_MODEL?.trim() || "gemini-3.8-flash-tts";
+  const voice = lang === "bn" ? "Aoede" : "Kore";
+  const prompt =
+    lang === "bn"
+      ? `Read the following Bangladeshi Bangla agricultural advice naturally, warmly, and clearly without adding extra words:\n${text}`
+      : `Read the following agricultural advice naturally, warmly, and clearly without adding extra words:\n${text}`;
+
+  const controller = new AbortController();
+  const onAbort = () =>
+    controller.abort(new DOMException("Client aborted", "AbortError"));
+  requestSignal.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("Gemini TTS timed out", "AbortError")),
+    GEMINI_TTS_TIMEOUT_MS
+  );
+
+  try {
+    const interaction = await ai.interactions.create(
+      {
+        model,
+        input: prompt,
+        response_modalities: ["audio"],
+        generation_config: {
+          speech_config: { voice },
+        },
+      } as Parameters<typeof ai.interactions.create>[0],
+      { signal: controller.signal, retries: { strategy: "none" } }
+    );
+
+    const outputs =
+      "outputs" in interaction && Array.isArray(interaction.outputs)
+        ? interaction.outputs
+        : [];
+    const audioOutput = outputs.find(
+      (item): item is { type: "audio"; data: string; mime_type?: string } =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        (item as { type?: unknown }).type === "audio" &&
+        typeof (item as { data?: unknown }).data === "string"
+    );
+
+    if (!audioOutput?.data) {
+      throw new Error("Gemini TTS returned no audio output");
+    }
+
+    const rawBytes = Buffer.from(audioOutput.data, "base64");
+    if (rawBytes.length < 100) {
+      throw new Error(`Gemini TTS returned empty audio (${rawBytes.length} bytes)`);
+    }
+
+    const isWav =
+      rawBytes.length >= 4 && rawBytes.subarray(0, 4).toString("ascii") === "RIFF";
+    if (isWav) {
+      return rawBytes;
+    }
+
+    const mime = (audioOutput.mime_type || "").toLowerCase();
+    const rateMatch = mime.match(/rate=(\d+)/);
+    const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+    return pcm16ToWav(rawBytes, sampleRate, 1);
+  } finally {
+    clearTimeout(timer);
+    requestSignal.removeEventListener("abort", onAbort);
+  }
+}
+
+async function synthesizeWithEdgeTts(
+  text: string,
+  voice: string,
+  signal: AbortSignal
+): Promise<Buffer> {
+  const jobId = randomUUID();
+  const txtPath = path.join(os.tmpdir(), `krishiaid_tts_${jobId}.txt`);
+  const mp3Path = path.join(os.tmpdir(), `krishiaid_tts_${jobId}.mp3`);
+
+  try {
+    fs.writeFileSync(txtPath, text, { encoding: "utf8" });
+    await execFileAsync(
+      "python",
+      [
+        "-m",
+        "edge_tts",
+        "--voice",
+        voice,
+        "--file",
+        txtPath,
+        "--write-media",
+        mp3Path,
+      ],
+      {
+        timeout: EDGE_TTS_TIMEOUT_MS,
+        signal,
+        windowsHide: true,
+      }
+    );
+
+    if (!fs.existsSync(mp3Path)) {
+      throw new Error(`edge-tts produced no audio file for ${voice}`);
+    }
+    const buf = fs.readFileSync(mp3Path);
+    if (buf.length < 100) {
+      throw new Error(`edge-tts produced empty audio (${buf.length} bytes) for ${voice}`);
+    }
+    return buf;
+  } finally {
+    try {
+      if (fs.existsSync(txtPath)) fs.unlinkSync(txtPath);
+    } catch {
+      // Ignore cleanup error
+    }
+    try {
+      if (fs.existsSync(mp3Path)) fs.unlinkSync(mp3Path);
+    } catch {
+      // Ignore cleanup error
+    }
+  }
+}
+
+export async function POST(request: Request) {
+  let body: { text?: unknown; lang?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid JSON body." },
+      { status: 400 }
+    );
+  }
+
+  const rawText = typeof body.text === "string" ? body.text.trim() : "";
+  const lang: Language = body.lang === "en" ? "en" : "bn";
+  const text = sanitizeSpeechText(rawText, MAX_TTS_CHARS);
+
+  if (!text) {
+    return NextResponse.json(
+      { error: "Text is required for speech synthesis." },
+      { status: 400 }
+    );
+  }
+
+  const cacheKey = `${lang}:${text}`;
+  const cached = readFromCache(cacheKey);
+  if (cached) {
+    return new NextResponse(new Uint8Array(cached.buffer), {
+      status: 200,
+      headers: {
+        "Content-Type": cached.contentType,
+        "X-TTS-Provider": cached.provider,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  // 1. Primary: Gemini TTS (6s timeout)
+  try {
+    const wavBuffer = await synthesizeWithGeminiTts(text, lang, request.signal);
+    const entry: CachedTtsAudio = {
+      buffer: wavBuffer,
+      contentType: "audio/wav",
+      provider: "gemini",
+    };
+    setTtsCache(cacheKey, entry);
+    return new NextResponse(new Uint8Array(wavBuffer), {
+      status: 200,
+      headers: {
+        "Content-Type": "audio/wav",
+        "X-TTS-Provider": "gemini",
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (geminiErr) {
+    if (request.signal.aborted) {
+      return NextResponse.json({ error: "Request aborted." }, { status: 499 });
+    }
+    const reason =
+      geminiErr instanceof Error ? geminiErr.message.slice(0, 140) : String(geminiErr);
+    console.warn(`[KrishiAid TTS] Gemini primary failed (${reason}); using edge-fallback.`);
+  }
+
+  // 2. Fallback: Microsoft Edge Neural TTS
+  const voices = EDGE_VOICES_BY_LANG[lang];
+  let lastEdgeError: unknown = null;
+
+  for (const voice of voices) {
+    if (request.signal.aborted) {
+      return NextResponse.json({ error: "Request aborted." }, { status: 499 });
+    }
+    try {
+      const mp3Buffer = await synthesizeWithEdgeTts(text, voice, request.signal);
+      const entry: CachedTtsAudio = {
+        buffer: mp3Buffer,
+        contentType: "audio/mpeg",
+        provider: "edge-fallback",
+      };
+      setTtsCache(cacheKey, entry);
+      return new NextResponse(new Uint8Array(mp3Buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "X-TTS-Provider": "edge-fallback",
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (err) {
+      lastEdgeError = err;
+      console.warn(`[KrishiAid TTS] Edge fallback (${voice}) failed:`, err);
+      if (request.signal.aborted) {
+        return NextResponse.json({ error: "Request aborted." }, { status: 499 });
+      }
+    }
+  }
+
+  console.error("KrishiAid TTS failed for both Gemini and Edge fallback:", lastEdgeError);
+  return NextResponse.json(
+    {
+      error: "Could not synthesize speech right now.",
+      code: "TTS_ERROR",
+    },
+    { status: 502 }
+  );
+}

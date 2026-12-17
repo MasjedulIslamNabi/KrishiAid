@@ -1,0 +1,9 @@
+[
+  {
+    "timestamp": "2026-12-17T14:17:08.523Z",
+    "category": "Vegetable",
+    "observed_symptoms": "lesion_shape: irregular water-soaked/greasy blotch; dark leaf blight on potato/tomato without concentric target rings",
+    "ai_guess": "Early Blight",
+    "user_correction": "Late Blight (Phytophthora infestans)"
+  }
+]
