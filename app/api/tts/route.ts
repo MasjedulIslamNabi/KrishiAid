@@ -18,7 +18,7 @@ const GEMINI_TTS_TIMEOUT_MS = 6000;
 const EDGE_TTS_TIMEOUT_MS = 20000;
 const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache");
 
-type TtsProvider = "gemini" | "edge-fallback";
+type TtsProvider = "gemini" | "azure-fallback" | "edge-fallback";
 
 interface CachedTtsAudio {
   buffer: Buffer;
@@ -90,7 +90,9 @@ function readFromCache(key: string): CachedTtsAudio | null {
       if (
         buffer.length > 100 &&
         (meta.contentType === "audio/wav" || meta.contentType === "audio/mpeg") &&
-        (meta.provider === "gemini" || meta.provider === "edge-fallback")
+        (meta.provider === "gemini" ||
+          meta.provider === "azure-fallback" ||
+          meta.provider === "edge-fallback")
       ) {
         const entry: CachedTtsAudio = {
           buffer,
@@ -233,6 +235,70 @@ async function synthesizeWithGeminiTts(
   }
 }
 
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+async function synthesizeWithAzureTts(
+  text: string,
+  lang: Language,
+  voice: string,
+  signal: AbortSignal
+): Promise<Buffer> {
+  const azureKey = process.env.AZURE_SPEECH_KEY?.trim();
+  if (!azureKey) {
+    throw new Error("Missing AZURE_SPEECH_KEY");
+  }
+  const region = process.env.AZURE_SPEECH_REGION?.trim() || "southeastasia";
+  const xmlLang = lang === "bn" ? "bn-BD" : "en-US";
+  const ssml = `<speak version='1.0' xml:lang='${xmlLang}'><voice xml:lang='${xmlLang}' name='${voice}'>${escapeXml(text)}</voice></speak>`;
+
+  const controller = new AbortController();
+  const onAbort = () =>
+    controller.abort(new DOMException("Client aborted", "AbortError"));
+  signal.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("Azure TTS timed out", "AbortError")),
+    12000
+  );
+
+  try {
+    const res = await fetch(
+      `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`,
+      {
+        method: "POST",
+        headers: {
+          "Ocp-Apim-Subscription-Key": azureKey,
+          "Content-Type": "application/ssml+xml",
+          "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+          "User-Agent": "KrishiAid",
+        },
+        body: ssml,
+        signal: controller.signal,
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Azure TTS HTTP ${res.status}: ${errText.slice(0, 120)}`);
+    }
+
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 100) {
+      throw new Error(`Azure TTS returned empty audio (${buf.length} bytes)`);
+    }
+    return buf;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 async function synthesizeWithEdgeTts(
   text: string,
   voice: string,
@@ -346,8 +412,44 @@ export async function POST(request: Request) {
     console.warn(`[KrishiAid TTS] Gemini primary failed (${reason}); using edge-fallback.`);
   }
 
-  // 2. Fallback: Microsoft Edge Neural TTS
+  // 2. Fallback A: Azure Speech Services REST API (Vercel-compatible)
   const voices = EDGE_VOICES_BY_LANG[lang];
+  if (process.env.AZURE_SPEECH_KEY?.trim()) {
+    for (const voice of voices) {
+      if (request.signal.aborted) {
+        return NextResponse.json({ error: "Request aborted." }, { status: 499 });
+      }
+      try {
+        const mp3Buffer = await synthesizeWithAzureTts(
+          text,
+          lang,
+          voice,
+          request.signal
+        );
+        const entry: CachedTtsAudio = {
+          buffer: mp3Buffer,
+          contentType: "audio/mpeg",
+          provider: "azure-fallback",
+        };
+        setTtsCache(cacheKey, entry);
+        return new NextResponse(new Uint8Array(mp3Buffer), {
+          status: 200,
+          headers: {
+            "Content-Type": "audio/mpeg",
+            "X-TTS-Provider": "azure-fallback",
+            "Cache-Control": "no-store",
+          },
+        });
+      } catch (err) {
+        console.warn(`[KrishiAid TTS] Azure fallback (${voice}) failed:`, err);
+        if (request.signal.aborted) {
+          return NextResponse.json({ error: "Request aborted." }, { status: 499 });
+        }
+      }
+    }
+  }
+
+  // 3. Fallback B: Local Python edge-tts (when AZURE_SPEECH_KEY is not configured)
   let lastEdgeError: unknown = null;
 
   for (const voice of voices) {
