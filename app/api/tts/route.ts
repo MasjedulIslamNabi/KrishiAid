@@ -23,7 +23,7 @@ const GEMINI_TTS_TIMEOUT_MS = 6000;
 const NARRATE_TIMEOUT_MS = 3800;
 const EDGE_TTS_TIMEOUT_MS = 20000;
 const MAX_CONCURRENT_EDGE_TTS = 3;
-const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache");
+const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache-v2");
 let activeEdgeTtsCount = 0;
 
 type TtsProvider =
@@ -558,8 +558,12 @@ export async function POST(request: Request) {
     console.warn(`[KrishiAid TTS] Gemini primary failed (${reason}); using edge-fallback.`);
   }
 
-  // 2. Fallback A: ElevenLabs Multilingual v2 REST API (Vercel-compatible)
-  if (process.env.ELEVENLABS_API_KEY?.trim()) {
+  // 2. For Bangla, prefer native bn-BD-NabanitaNeural (Azure or local edge-tts) before ElevenLabs,
+  // because ElevenLabs premade English voices struggle with Bengali pronunciation.
+  // For English, prefer ElevenLabs (Vercel-compatible) first.
+  const voices = EDGE_VOICES_BY_LANG[lang];
+
+  if (lang === "en" && process.env.ELEVENLABS_API_KEY?.trim()) {
     try {
       const mp3Buffer = await synthesizeWithElevenLabsTts(spokenText, request.signal);
       const entry: CachedTtsAudio = {
@@ -584,8 +588,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // 3. Fallback B: Azure Speech Services REST API (Vercel-compatible)
-  const voices = EDGE_VOICES_BY_LANG[lang];
+  // 3. Azure Speech Services REST API (Vercel-compatible native bn-BD-NabanitaNeural / en-US-AriaNeural)
   if (process.env.AZURE_SPEECH_KEY?.trim()) {
     for (const voice of voices) {
       if (request.signal.aborted) {
@@ -621,7 +624,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // 3. Fallback B: Local Python edge-tts (when AZURE_SPEECH_KEY is not configured)
+  // 4. Local Python edge-tts (native bn-BD-NabanitaNeural / en-US-AriaNeural)
   let lastEdgeError: unknown = null;
 
   for (const voice of voices) {
@@ -647,6 +650,33 @@ export async function POST(request: Request) {
     } catch (err) {
       lastEdgeError = err;
       console.warn(`[KrishiAid TTS] Edge fallback (${voice}) failed:`, err);
+      if (request.signal.aborted) {
+        return NextResponse.json({ error: "Request aborted." }, { status: 499 });
+      }
+    }
+  }
+
+  // 5. Last server-side fallback for Bangla (e.g. on Vercel without Python edge-tts)
+  if (lang === "bn" && process.env.ELEVENLABS_API_KEY?.trim()) {
+    try {
+      const mp3Buffer = await synthesizeWithElevenLabsTts(spokenText, request.signal);
+      const entry: CachedTtsAudio = {
+        buffer: mp3Buffer,
+        contentType: "audio/mpeg",
+        provider: "elevenlabs-fallback",
+      };
+      setTtsCache(cacheKey, entry);
+      return new NextResponse(new Uint8Array(mp3Buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "X-TTS-Provider": "elevenlabs-fallback",
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (err) {
+      lastEdgeError = err;
+      console.warn("[KrishiAid TTS] ElevenLabs Bangla last-resort fallback failed:", err);
       if (request.signal.aborted) {
         return NextResponse.json({ error: "Request aborted." }, { status: 499 });
       }
