@@ -23,7 +23,7 @@ const GEMINI_TTS_TIMEOUT_MS = 6000;
 const NARRATE_TIMEOUT_MS = 3800;
 const EDGE_TTS_TIMEOUT_MS = 20000;
 const MAX_CONCURRENT_EDGE_TTS = 3;
-const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache-v3");
+const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache-v4");
 let activeEdgeTtsCount = 0;
 
 type TtsProvider =
@@ -307,15 +307,16 @@ async function synthesizeWithGeminiTts(
 
 async function synthesizeWithElevenLabsTts(
   text: string,
+  lang: Language,
   signal: AbortSignal
 ): Promise<Buffer> {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("Missing ELEVENLABS_API_KEY");
   }
-  // Roger (premade free-tier multilingual voice supporting Bangla & English via eleven_multilingual_v2)
+  // Sarah (premade free-tier voice) + eleven_v3 (supports both native Bengali 'bn' and 'en')
   const voiceId =
-    process.env.ELEVENLABS_VOICE_ID?.trim() || "CwhRBWXzGAHq8TQ4Fs17";
+    process.env.ELEVENLABS_VOICE_ID?.trim() || "EXAVITQu4vr4xnSDxMaL";
 
   const controller = new AbortController();
   const onAbort = () =>
@@ -339,7 +340,8 @@ async function synthesizeWithElevenLabsTts(
         },
         body: JSON.stringify({
           text,
-          model_id: "eleven_multilingual_v2",
+          model_id: "eleven_v3",
+          language_code: lang === "bn" ? "bn" : "en",
         }),
         signal: controller.signal,
       }
@@ -570,14 +572,16 @@ export async function POST(request: Request) {
     console.warn(`[KrishiAid TTS] Gemini primary failed (${reason}); using edge-fallback.`);
   }
 
-  // 2. For Bangla, prefer native bn-BD-NabanitaNeural (Azure or local edge-tts) before ElevenLabs,
-  // because ElevenLabs premade English voices struggle with Bengali pronunciation.
-  // For English, prefer ElevenLabs (Vercel-compatible) first.
+  // 2. Secondary API (Vercel & Mobile-Browser Ready): ElevenLabs eleven_v3 (supports native bn & en)
   const voices = EDGE_VOICES_BY_LANG[lang];
 
-  if (lang === "en" && process.env.ELEVENLABS_API_KEY?.trim()) {
+  if (process.env.ELEVENLABS_API_KEY?.trim()) {
     try {
-      const mp3Buffer = await synthesizeWithElevenLabsTts(spokenText, request.signal);
+      const mp3Buffer = await synthesizeWithElevenLabsTts(
+        spokenText,
+        lang,
+        request.signal
+      );
       const entry: CachedTtsAudio = {
         buffer: mp3Buffer,
         contentType: "audio/mpeg",
