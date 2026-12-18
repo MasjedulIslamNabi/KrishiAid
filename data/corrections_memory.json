@@ -5,5 +5,40 @@
     "observed_symptoms": "lesion_shape: irregular water-soaked/greasy blotch; dark leaf blight on potato/tomato without concentric target rings",
     "ai_guess": "Early Blight",
     "user_correction": "Late Blight (Phytophthora infestans)"
+  },
+  {
+    "timestamp": "2026-12-18T08:07:03.777Z",
+    "category": "Rice",
+    "observed_symptoms": "You reported that your rice crop is showing elongated lesions on the leaves.",
+    "ai_guess": "Your rice crop may be affected by Rice Blast.",
+    "user_correction": "Rice Bacterial Leaf Blight (BLB)"
+  },
+  {
+    "timestamp": "2026-12-18T08:07:40.281Z",
+    "category": "Rice",
+    "observed_symptoms": "You reported that your rice crop is showing leaf spots.",
+    "ai_guess": "Your rice crop shows signs of Rice Blast.",
+    "user_correction": "Rice Brown Spot"
+  },
+  {
+    "timestamp": "2026-12-18T08:07:57.286Z",
+    "category": "Rice",
+    "observed_symptoms": "You reported that your rice crop is showing streak-like lesions on the leaves.",
+    "ai_guess": "Your rice crop may be affected by Bacterial Leaf Streak.",
+    "user_correction": "Rice Leaf Scald (Microdochium oryzae)"
+  },
+  {
+    "timestamp": "2026-12-18T08:08:14.687Z",
+    "category": "Rice",
+    "observed_symptoms": "You reported that your rice crop is showing elongated brown streaks on the leaves.",
+    "ai_guess": "Your rice crop may be affected by Bacterial Leaf Blight.",
+    "user_correction": "Rice Narrow Brown Spot (Cercospora janseana)"
+  },
+  {
+    "timestamp": "2026-12-18T08:08:48.557Z",
+    "category": "Vegetable",
+    "observed_symptoms": "You reported that your vegetable crop leaf has a large brown necrotic spot with concentric ring patterns.",
+    "ai_guess": "Your crop is showing signs of Early Blight.",
+    "user_correction": "Potato Late Blight (Phytophthora infestans)"
   }
 ]

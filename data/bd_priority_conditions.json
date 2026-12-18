@@ -238,6 +238,32 @@
     "urgency_tier": "Moderate"
   },
   {
+    "id": "rice_leaf_scald",
+    "category": "Rice",
+    "english_name": "Rice Leaf Scald",
+    "bangla_name": "ধানের পাতা ঝলসানো রোগ (লিফ স্ক্যাল্ড)",
+    "visual_symptoms": [
+      "Zonate alternating light-tan and dark-brown wavy bands starting from leaf tips or edges, giving a water-scalded chevron pattern"
+    ],
+    "voice_symptoms": [
+      "ধানের পাতার আগা ও কিনারায় গরম পানিতে ঝলসানোর মতো ঢেউখেলানো হালকা ও গাঢ় বাদামি দাগ"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
+    "id": "rice_narrow_brown_spot",
+    "category": "Rice",
+    "english_name": "Rice Narrow Brown Spot",
+    "bangla_name": "ধানের সরু বাদামি দাগ রোগ",
+    "visual_symptoms": [
+      "Short, narrow, linear reddish-brown streaks (1-10 mm long, 1-1.5 mm wide) running strictly parallel to leaf veins"
+    ],
+    "voice_symptoms": [
+      "ধানের পাতার শিরার সমান্তরালে ছোট ছোট সরু লম্বাটে লালচে-বাদামি দাগ"
+    ],
+    "urgency_tier": "Moderate"
+  },
+  {
     "id": "veg_late_blight",
     "category": "Vegetable",
     "english_name": "Late Blight (Potato / Tomato)",

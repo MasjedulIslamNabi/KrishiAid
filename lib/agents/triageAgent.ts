@@ -253,7 +253,13 @@ YOUR JOB:
      * white_fuzz_visible: "true" | "false" | "underside_not_shown"
    - Describe shape, color, texture, pattern, and body/plant location objectively (do NOT invent unseen clues).
 4. PROPOSE 1–2 CANDIDATE ISSUES ("top_candidates") with confidence 0–100:
-   - LOOK-ALIKE RULE: When the top candidate has a dangerous look-alike (especially Early Blight vs Late Blight on tomato/potato, or Rice Blast vs Brown Spot), return BOTH in "top_candidates" instead of locking onto one, UNLESS clear concentric target-board rings (Early Blight) or clear white underside fuzz (Late Blight) are unambiguously visible.${retryNote}`;
+   - LOOK-ALIKE RULE: When the top candidate has a dangerous look-alike (especially Early Blight vs Late Blight on tomato/potato, or Rice Blast vs Brown Spot / BLB / Narrow Brown Spot / Leaf Scald), return BOTH in "top_candidates" instead of locking onto one, UNLESS clear concentric target-board rings (Early Blight) or clear white underside fuzz (Late Blight) are unambiguously visible.
+   - RICE LEAF DISCRIMINATORS:
+     * Rice Blast: diamond/spindle-shaped lesions with grayish-white center and brown border.
+     * Bacterial Leaf Blight (BLB): long yellow-to-white wavy stripes starting from leaf tips/margins.
+     * Brown Spot: scattered small circular-to-oval dark brown spots with yellow halos.
+     * Rice Leaf Scald: zonate alternating light-tan and dark-brown wavy bands from leaf tips/edges.
+     * Narrow Brown Spot: short linear narrow reddish-brown streaks strictly parallel to veins.${retryNote}`;
 
   const result = await runStructuredAgent<TriageExtraction>({
     ai: params.ai,
