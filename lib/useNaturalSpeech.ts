@@ -294,7 +294,11 @@ export function useNaturalSpeech(
         const queue = chunks.length > 0 ? chunks : [text];
 
         const targetLang = lang === "bn" ? "bn-BD" : "en-US";
+        const allVoices = window.speechSynthesis.getVoices();
         const preferredVoice = pickBestVoice(lang);
+        if (lang === "bn" && allVoices.length > 0 && !preferredVoice) {
+          return false;
+        }
 
         let boundaryBoost = 0;
         let tick = 0;
@@ -343,8 +347,8 @@ export function useNaturalSpeech(
           };
           if (index === queue.length - 1) {
             utterance.onend = finish;
+            utterance.onerror = finish;
           }
-          utterance.onerror = finish;
           window.speechSynthesis.speak(utterance);
         });
         return true;
