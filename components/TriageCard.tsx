@@ -758,22 +758,33 @@ export function TriageCard({
               {strings.sourcesLabel}
             </h3>
             <ul className="flex flex-wrap gap-2">
-              {result.sources.map((src, idx) => (
-                <li key={idx}>
-                  <a
-                    href={src.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium underline underline-offset-2"
-                    style={{
-                      backgroundColor: "var(--bg-inset)",
-                      color: "var(--accent-primary)",
-                    }}
-                  >
-                    <span>{src.title}</span>
-                  </a>
-                </li>
-              ))}
+              {result.sources
+                .filter((src) => {
+                  try {
+                    const parsed = new URL(src.url);
+                    return (
+                      parsed.protocol === "https:" || parsed.protocol === "http:"
+                    );
+                  } catch {
+                    return false;
+                  }
+                })
+                .map((src, idx) => (
+                  <li key={idx}>
+                    <a
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium underline underline-offset-2"
+                      style={{
+                        backgroundColor: "var(--bg-inset)",
+                        color: "var(--accent-primary)",
+                      }}
+                    >
+                      <span>{src.title}</span>
+                    </a>
+                  </li>
+                ))}
             </ul>
           </section>
         )}

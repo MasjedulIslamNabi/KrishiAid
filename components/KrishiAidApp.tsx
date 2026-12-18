@@ -724,6 +724,7 @@ export function KrishiAidApp() {
 
   async function handleTrySample(sampleId: DemoSampleId) {
     if (isSubmitting || isRecording || isCompressingPhoto) return;
+    photoRequestIdRef.current++;
     const sample = DEMO_SAMPLES[sampleId];
     const sampleNote = lang === "bn" ? sample.noteBn : sample.noteEn;
     setSubmitErrorKind(null);

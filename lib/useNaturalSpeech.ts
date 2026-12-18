@@ -316,6 +316,11 @@ export function useNaturalSpeech(
         const finish = () => {
           synthActiveRef.current = false;
           stopMeter();
+          try {
+            window.speechSynthesis.cancel();
+          } catch {
+            // Ignore
+          }
           if (isMountedRef.current && sessionId === playSessionRef.current) {
             updateStatus("idle");
           }
@@ -400,6 +405,9 @@ export function useNaturalSpeech(
               .webkitAudioContext;
           if (AudioCtx) {
             const ctx = new AudioCtx();
+            if (ctx.state === "suspended") {
+              void ctx.resume().catch(() => {});
+            }
             audioCtxRef.current = ctx;
             const source = ctx.createMediaElementSource(audio);
             const analyser = ctx.createAnalyser();

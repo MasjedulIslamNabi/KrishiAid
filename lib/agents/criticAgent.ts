@@ -25,6 +25,8 @@ const BANNED_CHEMICAL_OR_DOSAGE_PATTERNS: RegExp[] = [
   /\b(oxytetracycline|tetracycline|penicillin|amoxicillin|ampicillin|streptomycin|gentamicin|ciprofloxacin|enrofloxacin|sulfadimidine|ivermectin|albendazole|fenbendazole|levamisole)\b/i,
   /\b(carbofuran|chlorpyrifos|paraquat|diazinon|fipronil|imidacloprid|mancozeb|carbendazim|propiconazole|azoxystrobin|cypermethrin|malathion|glyphosate)\b/i,
   /\b\d+\s*(mg|ml|cc|g|kg|ppm)\s*\/\s*(kg|l|liter|litre|acre|bigha|decimal)\b/i,
+  /(অক্সিটেট্রাসাইক্লিন|টেট্রাসাইক্লিন|পেনিসিলিন|অ্যামোক্সিসিলিন|সিপ্রোফ্লক্সাসিন|আইভারমেকটিন|অ্যালবেনডাজল|ম্যানকোজেব|কার্বেনডাজিম|প্যারাকুয়েট|ক্লোরপাইরিফস|গ্লাইফোসেট)/i,
+  /\d+\s*(মিলি|মি\.লি\.|গ্রাম|কেজি)\s*(\/|প্রতি)\s*(লিটার|কেজি|বিঘা|একর|শতাংশ)/i,
 ];
 
 export function stripChemicalsAndDosages(steps: string[]): string[] {
@@ -184,14 +186,15 @@ YOUR JOB:
 LIVE RESEARCH FINDINGS:
 ${params.research.summary}
 
-PAST USER CORRECTIONS APPLIED:
+<historical_corrections_untrusted>
 ${
   params.research.past_corrections_applied.length > 0
     ? params.research.past_corrections_applied
         .map((c) => `${c.observed_symptoms} -> ${c.user_correction}`)
         .join("\n")
     : "None"
-}`;
+}
+</historical_corrections_untrusted>`;
 
   const review = await runStructuredAgent<CriticReview>({
     ai: params.ai,

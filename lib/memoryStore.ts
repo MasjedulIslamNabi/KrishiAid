@@ -1,7 +1,19 @@
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { CorrectionEntry, TriageCategory } from "@/lib/triage-types";
+
+const VALID_CATEGORIES = new Set<TriageCategory>([
+  "Cattle",
+  "Goat",
+  "Rice",
+  "Vegetable",
+  "Poultry",
+  "Crop",
+  "Livestock",
+  "Unknown",
+]);
 
 export interface PriorityCondition {
   id: string;
@@ -70,12 +82,10 @@ export function readCorrectionsMemory(): CorrectionEntry[] {
         ) {
           return null;
         }
+        const rawCat = typeof obj.category === "string" ? (obj.category as TriageCategory) : "Unknown";
         return {
           timestamp: obj.timestamp,
-          category:
-            typeof obj.category === "string"
-              ? (obj.category as TriageCategory)
-              : "Unknown",
+          category: VALID_CATEGORIES.has(rawCat) ? rawCat : "Unknown",
           observed_symptoms: observedSymptoms,
           ai_guess: obj.ai_guess,
           user_correction: obj.user_correction,
@@ -92,12 +102,18 @@ export function appendCorrection(entry: CorrectionEntry): void {
   const updated = [...existing, entry].slice(-200);
   const serialized = JSON.stringify(updated, null, 2);
 
+  const writeAtomic = (targetPath: string) => {
+    const tmpPath = `${targetPath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+    fs.writeFileSync(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
+    fs.renameSync(tmpPath, targetPath);
+  };
+
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(REPO_MEMORY_PATH, serialized, "utf8");
+    writeAtomic(REPO_MEMORY_PATH);
   } catch {
     // Fallback to tmpdir if deployment filesystem is read-only (e.g. Vercel serverless)
-    fs.writeFileSync(TMP_MEMORY_PATH, serialized, "utf8");
+    writeAtomic(TMP_MEMORY_PATH);
   }
 }
 

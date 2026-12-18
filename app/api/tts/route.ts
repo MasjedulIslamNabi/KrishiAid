@@ -6,6 +6,11 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import {
+  checkRateLimit,
+  getClientIp,
+  readJsonWithLimit,
+} from "@/lib/security";
 import type { Language } from "@/lib/triage-types";
 
 const execFileAsync = promisify(execFile);
@@ -16,7 +21,9 @@ const MAX_TTS_CHARS = 900;
 const MAX_TTS_CACHE_ENTRIES = 60;
 const GEMINI_TTS_TIMEOUT_MS = 6000;
 const EDGE_TTS_TIMEOUT_MS = 20000;
+const MAX_CONCURRENT_EDGE_TTS = 3;
 const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache");
+let activeEdgeTtsCount = 0;
 
 type TtsProvider =
   | "gemini"
@@ -58,7 +65,7 @@ function setTtsCache(key: string, entry: CachedTtsAudio, writeDisk = true) {
   }
   if (writeDisk) {
     try {
-      fs.mkdirSync(DISK_CACHE_DIR, { recursive: true });
+      fs.mkdirSync(DISK_CACHE_DIR, { recursive: true, mode: 0o700 });
       const paths = diskCachePaths(key);
       fs.writeFileSync(paths.audio, entry.buffer);
       fs.writeFileSync(
@@ -369,12 +376,16 @@ async function synthesizeWithEdgeTts(
   voice: string,
   signal: AbortSignal
 ): Promise<Buffer> {
+  if (activeEdgeTtsCount >= MAX_CONCURRENT_EDGE_TTS) {
+    throw new Error("Local TTS concurrency limit reached");
+  }
+  activeEdgeTtsCount += 1;
   const jobId = randomUUID();
   const txtPath = path.join(os.tmpdir(), `krishiaid_tts_${jobId}.txt`);
   const mp3Path = path.join(os.tmpdir(), `krishiaid_tts_${jobId}.mp3`);
 
   try {
-    fs.writeFileSync(txtPath, text, { encoding: "utf8" });
+    fs.writeFileSync(txtPath, text, { encoding: "utf8", mode: 0o600 });
     await execFileAsync(
       "python",
       [
@@ -403,6 +414,7 @@ async function synthesizeWithEdgeTts(
     }
     return buf;
   } finally {
+    activeEdgeTtsCount = Math.max(0, activeEdgeTtsCount - 1);
     try {
       if (fs.existsSync(txtPath)) fs.unlinkSync(txtPath);
     } catch {
@@ -417,10 +429,30 @@ async function synthesizeWithEdgeTts(
 }
 
 export async function POST(request: Request) {
-  let body: { text?: unknown; lang?: unknown };
-  try {
-    body = await request.json();
-  } catch {
+  const ip = getClientIp(request);
+  const rate = checkRateLimit(`tts:${ip}`, 30, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many voice requests. Please wait a moment." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSec) },
+      }
+    );
+  }
+
+  const parsed = await readJsonWithLimit<{ text?: unknown; lang?: unknown }>(
+    request,
+    16 * 1024
+  );
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status }
+    );
+  }
+  const body = parsed.data;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json(
       { error: "Invalid JSON body." },
       { status: 400 }

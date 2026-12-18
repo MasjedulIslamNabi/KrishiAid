@@ -1,6 +1,15 @@
 const MAX_DIMENSION = 1280;
 const JPEG_QUALITY = 0.8;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB
+const MAX_RAW_INPUT_BYTES = 25 * 1024 * 1024; // 25 MB pre-decode cap
+const ALLOWED_INPUT_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
 
 function isHeicOrHeif(file: File): boolean {
   const mime = file.type.split(";")[0].trim().toLowerCase();
@@ -18,6 +27,14 @@ export async function compressImageForUpload(file: File): Promise<File> {
     throw new Error(
       "SVG images are not supported. Please upload a photo (JPEG, PNG, or WebP)."
     );
+  }
+  if (mime && !ALLOWED_INPUT_MIMES.has(mime)) {
+    throw new Error(
+      "Unsupported image format. Please upload a JPEG, PNG, or WebP photo."
+    );
+  }
+  if (file.size > MAX_RAW_INPUT_BYTES) {
+    throw new Error("Image file is too large (max 25 MB before compression).");
   }
 
   let source: ImageBitmap | HTMLImageElement;
