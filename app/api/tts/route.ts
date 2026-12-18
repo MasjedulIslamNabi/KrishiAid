@@ -20,6 +20,7 @@ export const maxDuration = 60;
 const MAX_TTS_CHARS = 900;
 const MAX_TTS_CACHE_ENTRIES = 60;
 const GEMINI_TTS_TIMEOUT_MS = 6000;
+const NARRATE_TIMEOUT_MS = 3800;
 const EDGE_TTS_TIMEOUT_MS = 20000;
 const MAX_CONCURRENT_EDGE_TTS = 3;
 const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache");
@@ -168,6 +169,51 @@ function pcm16ToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1): Buffer
   header.write("data", 36);
   header.writeUInt32LE(pcmBuffer.length, 40);
   return Buffer.concat([header, pcmBuffer]);
+}
+
+async function narrateForFarmer(
+  text: string,
+  lang: Language,
+  requestSignal: AbortSignal
+): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || text.length < 35) return text;
+
+  const ai = new GoogleGenAI({ apiKey });
+  const prompt =
+    lang === "bn"
+      ? `আপনি একজন অভিজ্ঞ, আন্তরিক বাংলাদেশি কৃষি ও পশু চিকিৎসক পরামর্শদাতা। নিচের তথ্যগুলো হুবহু পড়ে না শুনিয়ে, একজন কৃষকের সাথে সরাসরি কথা বলার মতো সহজ, স্বাভাবিক ও মানবিক বাংলায় (৩ থেকে ৫টি সংক্ষিপ্ত বাক্যে) বুঝিয়ে বলুন। কোনো বুলেট পয়েন্ট, নম্বর, শিরোনাম বা বাড়তি ওষুধের নাম যোগ করবেন না:\n\n${text}`
+      : `You are a warm, experienced agricultural and veterinary advisor speaking directly to a farmer. Do NOT read the text verbatim or use headings/bullet numbers. Naturally narrate the key situation and practical next steps in 3 to 5 warm, conversational spoken sentences without adding any medicines or dosages:\n\n${text}`;
+
+  for (const model of ["gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
+    if (requestSignal.aborted) return text;
+    const controller = new AbortController();
+    const onAbort = () =>
+      controller.abort(new DOMException("Aborted", "AbortError"));
+    requestSignal.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(
+      () => controller.abort(new DOMException("Narrate timed out", "AbortError")),
+      NARRATE_TIMEOUT_MS
+    );
+
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: { abortSignal: controller.signal },
+      });
+      const narrated = sanitizeSpeechText(response.text || "", MAX_TTS_CHARS);
+      if (narrated.length >= 25) {
+        return narrated;
+      }
+    } catch {
+      // Fall through to next model or conversational baseline
+    } finally {
+      clearTimeout(timer);
+      requestSignal.removeEventListener("abort", onAbort);
+    }
+  }
+  return text;
 }
 
 async function synthesizeWithGeminiTts(
@@ -483,9 +529,12 @@ export async function POST(request: Request) {
     });
   }
 
+  // Rewrite into warm, human-like conversational narration (cached under original cacheKey)
+  const spokenText = await narrateForFarmer(text, lang, request.signal);
+
   // 1. Primary: Gemini TTS (6s timeout)
   try {
-    const wavBuffer = await synthesizeWithGeminiTts(text, lang, request.signal);
+    const wavBuffer = await synthesizeWithGeminiTts(spokenText, lang, request.signal);
     const entry: CachedTtsAudio = {
       buffer: wavBuffer,
       contentType: "audio/wav",
@@ -512,7 +561,7 @@ export async function POST(request: Request) {
   // 2. Fallback A: ElevenLabs Multilingual v2 REST API (Vercel-compatible)
   if (process.env.ELEVENLABS_API_KEY?.trim()) {
     try {
-      const mp3Buffer = await synthesizeWithElevenLabsTts(text, request.signal);
+      const mp3Buffer = await synthesizeWithElevenLabsTts(spokenText, request.signal);
       const entry: CachedTtsAudio = {
         buffer: mp3Buffer,
         contentType: "audio/mpeg",
@@ -544,7 +593,7 @@ export async function POST(request: Request) {
       }
       try {
         const mp3Buffer = await synthesizeWithAzureTts(
-          text,
+          spokenText,
           lang,
           voice,
           request.signal
@@ -580,7 +629,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Request aborted." }, { status: 499 });
     }
     try {
-      const mp3Buffer = await synthesizeWithEdgeTts(text, voice, request.signal);
+      const mp3Buffer = await synthesizeWithEdgeTts(spokenText, voice, request.signal);
       const entry: CachedTtsAudio = {
         buffer: mp3Buffer,
         contentType: "audio/mpeg",

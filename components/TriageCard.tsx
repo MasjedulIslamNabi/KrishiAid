@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   formatImmediateStepsLabel,
   formatNumberForLang,
-  STRINGS,
   type UiStrings,
 } from "@/lib/i18n";
 import type {
@@ -184,36 +183,37 @@ function buildConciseSpeechText(
   result: TriageResult,
   resultLang: Language
 ): string {
-  const speechStrings = STRINGS[resultLang];
-  const introParts = [
-    `${speechStrings.understoodLabel}: ${result.understood_symptoms.trim()}.`,
-    `${speechStrings.possibleIssueLabel}: ${result.possible_issue.trim()}.`,
-    `${speechStrings.severities[result.severity]}.`,
-  ];
+  const isBn = resultLang === "bn";
+  const steps = result.immediate_steps
+    .map((s) => s.trim().replace(/[।.]+$/, ""))
+    .filter(Boolean);
 
-  const stepsHeader = `${formatImmediateStepsLabel(result.immediate_steps.length, resultLang)}:`;
-  const selectedSteps: string[] = [];
-  let currentLength = introParts.join(" ").length + 1 + stepsHeader.length;
+  const issueLine = result.possible_issue.trim().replace(/[।.]+$/, "");
+  const symptomLine = result.understood_symptoms.trim().replace(/[।.]+$/, "");
+  const vetLine = result.when_to_call_vet_or_officer.trim().replace(/[।.]+$/, "");
 
-  for (let i = 0; i < result.immediate_steps.length; i++) {
-    const step = result.immediate_steps[i]?.trim();
-    if (!step) continue;
-    const formatted = `${i + 1}. ${step}`;
-    if (
-      selectedSteps.length > 0 &&
-      currentLength + 1 + formatted.length > MAX_TTS_SPEECH_CHARS
-    ) {
-      break;
+  const parts: string[] = [];
+  if (isBn) {
+    parts.push(`${symptomLine} দেখে মনে হচ্ছে, ${issueLine} হতে পারে।`);
+    if (result.severity === "Urgent") {
+      parts.push("এটি বেশ জরুরি অবস্থা, তাই দেরি না করে ব্যবস্থা নিন।");
     }
-    selectedSteps.push(formatted);
-    currentLength += 1 + formatted.length;
+    if (steps[0]) parts.push(`প্রথমেই, ${steps[0]}।`);
+    if (steps[1]) parts.push(`পাশাপাশি, ${steps[1]}।`);
+    if (steps[2]) parts.push(`আর খেয়াল রাখবেন, ${steps[2]}।`);
+    if (vetLine) parts.push(`${vetLine}।`);
+  } else {
+    parts.push(`Based on what you shared, ${issueLine}.`);
+    if (result.severity === "Urgent") {
+      parts.push("This looks urgent, so please act right away.");
+    }
+    if (steps[0]) parts.push(`First, ${steps[0]}.`);
+    if (steps[1]) parts.push(`Also, ${steps[1]}.`);
+    if (steps[2]) parts.push(`And remember to ${steps[2].charAt(0).toLowerCase()}${steps[2].slice(1)}.`);
+    if (vetLine) parts.push(`${vetLine}.`);
   }
 
-  const full =
-    selectedSteps.length > 0
-      ? [...introParts, stepsHeader, ...selectedSteps].join(" ")
-      : introParts.join(" ");
-
+  const full = parts.join(" ");
   if (full.length <= MAX_TTS_SPEECH_CHARS) {
     return full;
   }
@@ -224,7 +224,7 @@ function buildConciseSpeechText(
     sliced.lastIndexOf("."),
     sliced.lastIndexOf(" ")
   );
-  return (lastBreak > 300 ? sliced.slice(0, lastBreak) : sliced).trim();
+  return (lastBreak > 260 ? sliced.slice(0, lastBreak) : sliced).trim();
 }
 
 export function TriageCard({
