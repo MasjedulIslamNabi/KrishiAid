@@ -23,7 +23,7 @@ const GEMINI_TTS_TIMEOUT_MS = 6000;
 const NARRATE_TIMEOUT_MS = 3800;
 const EDGE_TTS_TIMEOUT_MS = 20000;
 const MAX_CONCURRENT_EDGE_TTS = 3;
-const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache-v2");
+const DISK_CACHE_DIR = path.join(os.tmpdir(), "krishiaid-hybrid-tts-cache-v3");
 let activeEdgeTtsCount = 0;
 
 type TtsProvider =
@@ -182,7 +182,11 @@ async function narrateForFarmer(
   const ai = new GoogleGenAI({ apiKey });
   const prompt =
     lang === "bn"
-      ? `আপনি একজন অভিজ্ঞ, আন্তরিক বাংলাদেশি কৃষি ও পশু চিকিৎসক পরামর্শদাতা। নিচের তথ্যগুলো হুবহু পড়ে না শুনিয়ে, একজন কৃষকের সাথে সরাসরি কথা বলার মতো সহজ, স্বাভাবিক ও মানবিক বাংলায় (৩ থেকে ৫টি সংক্ষিপ্ত বাক্যে) বুঝিয়ে বলুন। কোনো বুলেট পয়েন্ট, নম্বর, শিরোনাম বা বাড়তি ওষুধের নাম যোগ করবেন না:\n\n${text}`
+      ? `আপনি একজন অভিজ্ঞ, আন্তরিক বাংলাদেশি কৃষি ও পশু চিকিৎসক পরামর্শদাতা। নিচের তথ্যগুলো হুবহু পড়ে না শুনিয়ে, একজন কৃষকের সাথে সরাসরি কথা বলার মতো সহজ, স্বাভাবিক ও মানবিক বাংলায় (৩ থেকে ৫টি সংক্ষিপ্ত বাক্যে) বুঝিয়ে বলুন।
+কঠোর নিয়ম:
+- সম্পূর্ণ লেখাটি শুধুমাত্র বাংলা হরফে লিখুন—কোনো ইংরেজি শব্দ, ইংরেজি অক্ষর বা বন্ধনী () ব্যবহার করবেন না।
+- ইংরেজি রোগের নাম বা সংক্ষিপ্ত রূপ (যেমন FMD, LSD, BLB, Late Blight) বাংলা উচ্চারণে বা বাংলা নামে লিখুন (যেমন খুরা রোগ, লাম্পি স্কিন, পাতা পোড়া, মড়ক রোগ)।
+- কোনো বুলেট পয়েন্ট, নম্বর, শিরোনাম বা বাড়তি ওষুধের নাম যোগ করবেন না:\n\n${text}`
       : `You are a warm, experienced agricultural and veterinary advisor speaking directly to a farmer. Do NOT read the text verbatim or use headings/bullet numbers. Naturally narrate the key situation and practical next steps in 3 to 5 warm, conversational spoken sentences without adding any medicines or dosages:\n\n${text}`;
 
   for (const model of ["gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
@@ -203,8 +207,16 @@ async function narrateForFarmer(
         config: { abortSignal: controller.signal },
       });
       const narrated = sanitizeSpeechText(response.text || "", MAX_TTS_CHARS);
-      if (narrated.length >= 25) {
-        return narrated;
+      const cleanedForLang =
+        lang === "bn"
+          ? narrated
+              .replace(/[()[\]]/g, " ")
+              .replace(/\b[A-Za-z0-9_-]{2,}\b/g, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+          : narrated;
+      if (cleanedForLang.length >= 25) {
+        return cleanedForLang;
       }
     } catch {
       // Fall through to next model or conversational baseline
@@ -650,33 +662,6 @@ export async function POST(request: Request) {
     } catch (err) {
       lastEdgeError = err;
       console.warn(`[KrishiAid TTS] Edge fallback (${voice}) failed:`, err);
-      if (request.signal.aborted) {
-        return NextResponse.json({ error: "Request aborted." }, { status: 499 });
-      }
-    }
-  }
-
-  // 5. Last server-side fallback for Bangla (e.g. on Vercel without Python edge-tts)
-  if (lang === "bn" && process.env.ELEVENLABS_API_KEY?.trim()) {
-    try {
-      const mp3Buffer = await synthesizeWithElevenLabsTts(spokenText, request.signal);
-      const entry: CachedTtsAudio = {
-        buffer: mp3Buffer,
-        contentType: "audio/mpeg",
-        provider: "elevenlabs-fallback",
-      };
-      setTtsCache(cacheKey, entry);
-      return new NextResponse(new Uint8Array(mp3Buffer), {
-        status: 200,
-        headers: {
-          "Content-Type": "audio/mpeg",
-          "X-TTS-Provider": "elevenlabs-fallback",
-          "Cache-Control": "no-store",
-        },
-      });
-    } catch (err) {
-      lastEdgeError = err;
-      console.warn("[KrishiAid TTS] ElevenLabs Bangla last-resort fallback failed:", err);
       if (request.signal.aborted) {
         return NextResponse.json({ error: "Request aborted." }, { status: 499 });
       }
