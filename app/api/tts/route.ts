@@ -255,9 +255,9 @@ async function synthesizeWithElevenLabsTts(
   if (!apiKey) {
     throw new Error("Missing ELEVENLABS_API_KEY");
   }
-  // Rachel (pre-made multilingual voice supporting Bangla & English via eleven_multilingual_v2)
+  // Roger (premade free-tier multilingual voice supporting Bangla & English via eleven_multilingual_v2)
   const voiceId =
-    process.env.ELEVENLABS_VOICE_ID?.trim() || "21m00Tcm4TlvDq8ikWAM";
+    process.env.ELEVENLABS_VOICE_ID?.trim() || "CwhRBWXzGAHq8TQ4Fs17";
 
   const controller = new AbortController();
   const onAbort = () =>
