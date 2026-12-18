@@ -64,7 +64,7 @@ function pickBestVoice(lang: Language): SpeechSynthesisVoice | undefined {
   return best;
 }
 
-const TTS_REQUEST_TIMEOUT_MS = 28000;
+const TTS_REQUEST_TIMEOUT_MS = 35000;
 const TRANSIENT_RETRY_DELAY_MS = 350;
 
 type PreloadOutcome =

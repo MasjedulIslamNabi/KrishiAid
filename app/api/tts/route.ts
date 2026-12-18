@@ -325,7 +325,7 @@ async function synthesizeWithElevenLabsTts(
   const timer = setTimeout(
     () =>
       controller.abort(new DOMException("ElevenLabs TTS timed out", "AbortError")),
-    12000
+    25000
   );
 
   try {
